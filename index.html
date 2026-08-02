@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>魔方图鉴 · 异形魔方收藏</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <h1>魔方图鉴</h1>
+  <p>拼好的样子，一看便知。点击魔方查看 3D 预览</p>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<footer class="site-footer">纯前端 · Three.js · 仅作观赏，不做转动</footer>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import { listPuzzles } from './js/registry.js';
+import { create } from './js/viewer.js';
+
+const grid = document.getElementById('grid');
+const puzzles = listPuzzles();
+const viewers = [];
+
+for (const p of puzzles) {
+  const card = document.createElement('a');
+  card.className = 'card';
+  card.href = `puzzle.html?id=${p.id}`;
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'thumb';
+  card.appendChild(canvas);
+
+  const info = document.createElement('div');
+  info.className = 'card-info';
+  const name = document.createElement('span');
+  name.className = 'card-name';
+  name.textContent = p.name;
+  const cat = document.createElement('span');
+  cat.className = 'card-cat';
+  cat.textContent = p.category;
+  info.append(name, cat);
+  card.appendChild(info);
+
+  grid.appendChild(card);
+
+  const viewer = create(canvas);
+  viewer.setPuzzle(p.build);
+  viewers.push(viewer);
+}
+</script>
+</body>
+</html>

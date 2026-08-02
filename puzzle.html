@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>魔方图鉴</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header detail">
+  <nav>
+    <a class="back" href="index.html">← 返回</a>
+    <div class="pager">
+      <button id="prevBtn" title="上一个">‹</button>
+      <button id="nextBtn" title="下一个">›</button>
+    </div>
+  </nav>
+  <h1 id="title">魔方</h1>
+  <p id="desc"></p>
+</header>
+
+<main class="viewer-wrap">
+  <canvas id="viewerCanvas"></canvas>
+</main>
+
+<div class="controls">
+  <button id="autoBtn" class="active">⏸ 暂停自转</button>
+  <button id="resetBtn">⟳ 重置视角</button>
+  <span class="hint">拖动旋转 · 滚轮缩放</span>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import { getPuzzle, listPuzzles } from './js/registry.js';
+import { create } from './js/viewer.js';
+
+const id = new URLSearchParams(location.search).get('id');
+const puzzles = listPuzzles();
+const idx = Math.max(0, puzzles.findIndex((p) => p.id === id));
+const viewer = create(document.getElementById('viewerCanvas'));
+
+let current = idx;
+function show(i) {
+  const p = puzzles[i];
+  if (!p) return;
+  current = i;
+  viewer.setPuzzle(p.build);
+  document.getElementById('title').textContent = p.name;
+  document.getElementById('desc').textContent = `${p.category} · ${p.description}`;
+  history.replaceState(null, '', `?id=${p.id}`);
+}
+show(current);
+
+document.getElementById('prevBtn').addEventListener('click', () => show((current + puzzles.length - 1) % puzzles.length));
+document.getElementById('nextBtn').addEventListener('click', () => show((current + 1) % puzzles.length));
+
+const autoBtn = document.getElementById('autoBtn');
+let autoRotate = true;
+autoBtn.addEventListener('click', () => {
+  autoRotate = !autoRotate;
+  viewer.setAutoRotate(autoRotate);
+  autoBtn.textContent = autoRotate ? '⏸ 暂停自转' : '▶ 恢复自转';
+  autoBtn.classList.toggle('active', autoRotate);
+});
+document.getElementById('resetBtn').addEventListener('click', () => viewer.resetCamera());
+</script>
+</body>
+</html>
