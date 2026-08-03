@@ -205,6 +205,7 @@ export function makeSurfacePiece(points, normal, color, {
   bevel = 0,
   bevelDepth = 0.04,
   bevelLift = 0.02,
+  skipSideEdges = [],
 } = {}) {
   const center = centroid3(points);
   const outer = points.map((p) => p.clone().lerp(center, 1 - gap));
@@ -232,6 +233,7 @@ export function makeSurfacePiece(points, normal, color, {
     const currentOffset = ring * count;
     const nextOffset = (ring + 1) * count;
     for (let i = 0; i < count; i++) {
+      if (skipSideEdges.includes(i)) continue;
       const next = (i + 1) % count;
       indices.push(
         currentOffset + i,

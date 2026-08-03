@@ -48,7 +48,7 @@ export function build() {
   const pos = [];
   for (const [v0, v1, v2] of FACES) {
     for (const point of [v0, v1, v2]) {
-      pos.push(point.x * 0.82, point.y * 0.82, point.z * 0.82);
+      pos.push(point.x * 0.86, point.y * 0.86, point.z * 0.86);
     }
   }
   bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -76,25 +76,28 @@ export function build() {
 
     const color = COLORS[fi];
     root.add(makeSurfacePiece(centerTri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
-      gap: 0.9,
-      depth: 0.23,
-      stickerInset: 0.95,
-      bevel: 0.1,
-      bevelDepth: 0.06,
-      bevelLift: 0.03,
+      gap: 0.86,
+      depth: 0.11,
+      stickerInset: 0.94,
+      bevel: 0.08,
+      bevelDepth: 0.025,
+      bevelLift: 0.015,
       bodyMaterial: resinPlasticMaterial(),
       surfaceMaterial: resinStickerMaterial(color),
     }));
     for (const tri of tipTris) {
       root.add(makeSurfacePiece(tri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
-        gap: 0.9,
-        depth: 0.23,
-        stickerInset: 0.95,
-        bevel: 0.1,
-        bevelDepth: 0.06,
-        bevelLift: 0.03,
+        gap: 0.86,
+        depth: 0.11,
+        stickerInset: 0.94,
+        bevel: 0.08,
+        bevelDepth: 0.025,
+        bevelLift: 0.015,
         bodyMaterial: resinPlasticMaterial(),
         surfaceMaterial: resinStickerMaterial(color),
+        // Edges 0 and 2 lie on the tetrahedron's outer edges. Leaving them
+        // open avoids a perpendicular end cap where the neighboring face meets.
+        skipSideEdges: [0, 2],
       }));
     }
   });
