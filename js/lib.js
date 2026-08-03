@@ -40,6 +40,19 @@ export function plasticMaterial() {
   return _plastic;
 }
 
+let _darkPlastic = null;
+export function darkPlasticMaterial() {
+  if (!_darkPlastic) {
+    _darkPlastic = new THREE.MeshStandardMaterial({
+      color: 0x202226,
+      roughness: 0.5,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+  }
+  return _darkPlastic;
+}
+
 export function flatPlasticMaterial() {
   return new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -117,6 +130,7 @@ export function makeSurfacePiece(points, normal, color, {
   gap = 0.92,
   depth = 0.16,
   stickerInset = 0.88,
+  bodyMaterial = plasticMaterial(),
 } = {}) {
   const center = centroid3(points);
   const outer = points.map((p) => p.clone().lerp(center, 1 - gap));
@@ -142,7 +156,7 @@ export function makeSurfacePiece(points, normal, color, {
   geometry.computeVertexNormals();
 
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(geometry, plasticMaterial()));
+  group.add(new THREE.Mesh(geometry, bodyMaterial));
   group.add(polygonSticker(color, outer, normal, stickerInset));
   return group;
 }
