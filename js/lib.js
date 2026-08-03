@@ -194,6 +194,16 @@ export function centroid3(pts) {
   return c;
 }
 
+// Surface-model puzzles are authored in world coordinates. Recenter one of
+// those objects so the twist engine can rotate and translate it as a piece.
+export function makeControllerPiece(object, position, id = '') {
+  const center = position.isVector3 ? position.clone() : new THREE.Vector3(...position);
+  const wrapper = new THREE.Group();
+  object.position.sub(center);
+  wrapper.add(object);
+  return { id, position: center.toArray(), object: wrapper };
+}
+
 // Build a shallow solid from a convex surface polygon. This makes a cut line
 // continue down the piece wall instead of existing only between flat stickers.
 export function makeSurfacePiece(points, normal, color, {

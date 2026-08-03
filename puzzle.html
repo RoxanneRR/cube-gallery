@@ -138,6 +138,18 @@ function updatePuzzleControls(status) {
     : status.solved ? '已还原' : `已操作 ${status.historyLength} 步`;
 }
 
+// A detail page can be entered through a normal navigation or restored from
+// the browser's page cache. Re-read the active controller after `pageshow` so
+// the initial control visibility never depends on a later puzzle switch.
+function syncActivePuzzleControls() {
+  const puzzleController = controller();
+  updateMoveOptions(puzzleController);
+  updatePuzzleControls(puzzleController?.getStatus() || null);
+}
+window.addEventListener('pageshow', () => {
+  requestAnimationFrame(syncActivePuzzleControls);
+});
+
 scrambleBtn.addEventListener('click', () => controller()?.scramble());
 undoBtn.addEventListener('click', () => controller()?.undo());
 redoBtn.addEventListener('click', () => controller()?.redo());

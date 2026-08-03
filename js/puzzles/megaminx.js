@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { STANDARD, flatPlasticMaterial, polygonSticker, centroid3, makeSurfacePiece } from '../lib.js';
+import { STANDARD, flatPlasticMaterial, polygonSticker, centroid3, makeControllerPiece, makeSurfacePiece } from '../lib.js';
+import { createTwistyController } from '../engine/twisty-controller.js';
 
 export const PUZZLE = {
   id: 'megaminx',
@@ -156,19 +157,27 @@ function dodecahedronFaces(geometry) {
 }
 
 export function build() {
-  const root = new THREE.Group();
+  const pieces = [];
   const surfaceGeometry = new THREE.DodecahedronGeometry(RADIUS, 0);
   const coreGeometry = new THREE.DodecahedronGeometry(RADIUS - 0.2, 0);
-  root.add(new THREE.Mesh(coreGeometry, flatPlasticMaterial()));
+  const core = new THREE.Mesh(coreGeometry, flatPlasticMaterial());
+  const faces = dodecahedronFaces(surfaceGeometry);
+  const addPiece = (points, normal, color, options, id) => {
+    pieces.push(makeControllerPiece(
+      makeSurfacePiece(points, normal, color, options),
+      centroid3(points),
+      id,
+    ));
+  };
 
-  dodecahedronFaces(surfaceGeometry).forEach(({ vertices, center, normal }, faceIndex) => {
+  faces.forEach(({ vertices, center, normal }, faceIndex) => {
     const color = MEGA_COLORS[faceIndex];
     const inner = vertices.map((point) => point.clone().lerp(center, 0.58));
     const edgeCut = 0.34;
 
-    root.add(makeSurfacePiece(inner, normal, color, {
+    addPiece(inner, normal, color, {
       gap: 0.94, depth: 0.2, stickerInset: 0.9,
-    }));
+    }, `face-${faceIndex}-center`);
 
     for (let i = 0; i < 5; i++) {
       const next = (i + 1) % 5;
@@ -179,17 +188,25 @@ export function build() {
 
       const edgePiece = [edgeStart, edgeEnd, inner[next], inner[i]];
       const cornerPiece = [vertices[i], edgeStart, inner[i], previousCut];
-      root.add(makeSurfacePiece(edgePiece, normal, color, {
+      addPiece(edgePiece, normal, color, {
         gap: 0.92, depth: 0.2, stickerInset: 0.86,
-      }));
-      root.add(makeSurfacePiece(cornerPiece, normal, color, {
+      }, `face-${faceIndex}-edge-${i}`);
+      addPiece(cornerPiece, normal, color, {
         gap: 0.9, depth: 0.2, stickerInset: 0.84,
-      }));
+      }, `face-${faceIndex}-corner-${i}`);
     }
   });
 
   surfaceGeometry.dispose();
-  return root;
+  const moves = faces.map(({ normal }, faceIndex) => ({
+    id: `M${faceIndex + 1}`,
+    axis: normal.toArray(),
+    angle: -2 * Math.PI / 5,
+    select: (position) => position.reduce((sum, value, i) => sum + value * normal.getComponent(i), 0) > RADIUS * 0.48,
+  }));
+  const controller = createTwistyController({ pieces, moves, scrambleLength: 30 });
+  controller.object3D.add(core);
+  return controller;
 }
 function faceNormalFace(pts) {
   const n = new THREE.Vector3();

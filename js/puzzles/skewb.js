@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { STANDARD, plasticMaterial, makeSurfacePiece } from '../lib.js';
+import { STANDARD, plasticMaterial, makeSurfacePiece, centroid3, makeControllerPiece } from '../lib.js';
+import { createTwistyController } from '../engine/twisty-controller.js';
 
 export const PUZZLE = {
   id: 'skewb',
@@ -24,9 +25,13 @@ const HALF = 1.0;
 const STICK = 1.03; // 贴纸顶点位置（大于塑料体 HALF，使其在表面之上）
 
 export function build() {
-  const root = new THREE.Group();
   const resinPlastic = plasticMaterial();
-  root.add(new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.66, 1.66), resinPlastic));
+  const core = new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.66, 1.66), resinPlastic);
+  const pieces = [];
+  const addPiece = (points, normal, color, options, id) => {
+    const surface = makeSurfacePiece(points, normal, color, options);
+    pieces.push(makeControllerPiece(surface, centroid3(points), id));
+  };
 
   FACES.forEach(({ axis, sign, i, j }, fi) => {
     const color = COLORS[fi];
@@ -40,24 +45,36 @@ export function build() {
     };
     // A Skewb center is a diamond whose vertices lie on the four edge midpoints.
     const center = [pt(0, HALF), pt(HALF, 0), pt(0, -HALF), pt(-HALF, 0)];
-    root.add(makeSurfacePiece(center, n, color, {
+    addPiece(center, n, color, {
       gap: 0.965,
       depth: 0.205,
       stickerInset: 0.965,
       bodyMaterial: resinPlastic,
-    }));
+    }, `face-${fi}-center`);
 
     // Each corner occupies the triangle between a cube corner and the two
     // adjacent edge midpoints. Together these five regions tile the full face.
     for (const [si, sj] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
       const tri = [pt(si * HALF, sj * HALF), pt(si * HALF, 0), pt(0, sj * HALF)];
-      root.add(makeSurfacePiece(tri, n, color, {
+      addPiece(tri, n, color, {
         gap: 0.955,
         depth: 0.205,
         stickerInset: 0.955,
         bodyMaterial: resinPlastic,
-      }));
+      }, `face-${fi}-${si}-${sj}`);
     }
   });
-  return root;
+  const axes = [
+    ['A', [1, 1, 1]], ['B', [-1, 1, 1]],
+    ['C', [-1, -1, 1]], ['D', [1, -1, 1]],
+    ['E', [-1, -1, -1]], ['F', [1, -1, -1]],
+    ['G', [1, 1, -1]], ['H', [-1, 1, -1]],
+  ];
+  const moves = axes.map(([id, axis]) => ({
+    id, axis, angle: -2 * Math.PI / 3,
+    select: (position) => position.reduce((sum, value, i) => sum + value * axis[i], 0) > 0.45,
+  }));
+  const controller = createTwistyController({ pieces, moves, scrambleLength: 20 });
+  controller.object3D.add(core);
+  return controller;
 }

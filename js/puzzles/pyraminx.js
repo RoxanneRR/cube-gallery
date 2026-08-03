@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import {
   STANDARD,
+  centroid3,
+  makeControllerPiece,
   makeSurfacePiece,
   resinPlasticMaterial,
   resinStickerMaterial,
 } from '../lib.js';
+import { createTwistyController } from '../engine/twisty-controller.js';
 
 export const PUZZLE = {
   id: 'pyraminx',
@@ -41,7 +44,7 @@ function to3d(o, u, v, x, y) {
 }
 
 export function build() {
-  const root = new THREE.Group();
+  const pieces = [];
 
   // 塑料实体（每个面一个三角形，flatShading 得到棱角分明的四面体）
   const bodyGeo = new THREE.BufferGeometry();
@@ -52,7 +55,7 @@ export function build() {
     }
   }
   bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  root.add(new THREE.Mesh(bodyGeo, resinPlasticMaterial()));
+  const core = new THREE.Mesh(bodyGeo, resinPlasticMaterial());
 
   FACES.forEach(([v0, v1, v2], fi) => {
     const o = new THREE.Vector3().add(v0).add(v1).add(v2).divideScalar(3);
@@ -75,7 +78,8 @@ export function build() {
     ];
 
     const color = COLORS[fi];
-    root.add(makeSurfacePiece(centerTri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
+    const centerPoints = centerTri.map(([x, y]) => to3d(o, u, v, x, y));
+    pieces.push(makeControllerPiece(makeSurfacePiece(centerPoints, n, color, {
       gap: 0.86,
       depth: 0.11,
       stickerInset: 0.94,
@@ -84,9 +88,10 @@ export function build() {
       bevelLift: 0.015,
       bodyMaterial: resinPlasticMaterial(),
       surfaceMaterial: resinStickerMaterial(color),
-    }));
-    for (const tri of tipTris) {
-      root.add(makeSurfacePiece(tri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
+    }), centroid3(centerPoints), `face-${fi}-center`));
+    tipTris.forEach((tri, tipIndex) => {
+      const tipPoints = tri.map(([x, y]) => to3d(o, u, v, x, y));
+      pieces.push(makeControllerPiece(makeSurfacePiece(tipPoints, n, color, {
         gap: 0.86,
         depth: 0.11,
         stickerInset: 0.94,
@@ -98,9 +103,18 @@ export function build() {
         // Edges 0 and 2 lie on the tetrahedron's outer edges. Leaving them
         // open avoids a perpendicular end cap where the neighboring face meets.
         skipSideEdges: [0, 2],
-      }));
-    }
+      }), centroid3(tipPoints), `face-${fi}-tip-${tipIndex}`));
+    });
   });
 
-  return root;
+  const moves = [['U', A], ['F', B], ['R', C], ['L', D]].map(([id, vertex]) => {
+    const axis = vertex.clone().normalize().toArray();
+    return {
+      id, axis, angle: -2 * Math.PI / 3,
+      select: (position) => position.reduce((sum, value, i) => sum + value * axis[i], 0) > S / 3,
+    };
+  });
+  const controller = createTwistyController({ pieces, moves, scrambleLength: 18 });
+  controller.object3D.add(core);
+  return controller;
 }

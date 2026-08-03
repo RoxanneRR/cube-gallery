@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FACE, STANDARD, makeCubie } from '../lib.js';
+import { createTwistyController } from '../engine/twisty-controller.js';
 
 export const PUZZLE = {
   id: 'mirror',
@@ -22,8 +23,8 @@ function axisLayout(widths) {
 }
 
 export function build() {
-  const root = new THREE.Group();
   const axes = axisLayout(WIDTHS);
+  const pieces = [];
   const gap = 0.035;
   for (let xi = 0; xi < 3; xi++) {
     for (let yi = 0; yi < 3; yi++) {
@@ -42,10 +43,17 @@ export function build() {
           [x.width - gap, y.width - gap, z.width - gap],
           colors,
         );
-        cubie.position.set(x.center, y.center, z.center);
-        root.add(cubie);
+        pieces.push({ id: `${xi},${yi},${zi}`, position: [x.center, y.center, z.center], object: cubie });
       }
     }
   }
-  return root;
+  const moves = [
+    { id: 'R', axis: [1, 0, 0], angle: -Math.PI / 2, select: ([x]) => x > 0.5 },
+    { id: 'L', axis: [1, 0, 0], angle: Math.PI / 2, select: ([x]) => x < -0.5 },
+    { id: 'U', axis: [0, 1, 0], angle: -Math.PI / 2, select: ([, y]) => y > 0.5 },
+    { id: 'D', axis: [0, 1, 0], angle: Math.PI / 2, select: ([, y]) => y < -0.5 },
+    { id: 'F', axis: [0, 0, 1], angle: -Math.PI / 2, select: ([, , z]) => z > 0.5 },
+    { id: 'B', axis: [0, 0, 1], angle: Math.PI / 2, select: ([, , z]) => z < -0.5 },
+  ];
+  return createTwistyController({ pieces, moves, spacing: 1, scrambleLength: 25 });
 }
