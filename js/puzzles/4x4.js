@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FACE, STANDARD, makeCubie } from '../lib.js';
+import { FACE, STANDARD, makeCrystalCubie } from '../lib.js';
 
 export const PUZZLE = {
   id: '4x4',
@@ -23,7 +23,7 @@ export function build() {
         if (z === -1.5) colors[FACE.B] = STANDARD.blue;
         if (x === 1.5) colors[FACE.R] = STANDARD.red;
         if (x === -1.5) colors[FACE.L] = STANDARD.orange;
-        const cubie = makeCubie(size, colors);
+        const cubie = makeCrystalCubie(size, colors);
         cubie.position.set(x * size, y * size, z * size);
         root.add(cubie);
       }

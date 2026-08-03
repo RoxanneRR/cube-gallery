@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STANDARD, darkPlasticMaterial, makeSurfacePiece } from '../lib.js';
+import { STANDARD, plasticMaterial, makeSurfacePiece } from '../lib.js';
 
 export const PUZZLE = {
   id: 'skewb',
@@ -25,8 +25,8 @@ const STICK = 1.03; // 贴纸顶点位置（大于塑料体 HALF，使其在表�
 
 export function build() {
   const root = new THREE.Group();
-  const darkPlastic = darkPlasticMaterial();
-  root.add(new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.66, 1.66), darkPlastic));
+  const resinPlastic = plasticMaterial();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.66, 1.66), resinPlastic));
 
   FACES.forEach(({ axis, sign, i, j }, fi) => {
     const color = COLORS[fi];
@@ -44,7 +44,7 @@ export function build() {
       gap: 0.965,
       depth: 0.205,
       stickerInset: 0.965,
-      bodyMaterial: darkPlastic,
+      bodyMaterial: resinPlastic,
     }));
 
     // Each corner occupies the triangle between a cube corner and the two
@@ -55,7 +55,7 @@ export function build() {
         gap: 0.955,
         depth: 0.205,
         stickerInset: 0.955,
-        bodyMaterial: darkPlastic,
+        bodyMaterial: resinPlastic,
       }));
     }
   });

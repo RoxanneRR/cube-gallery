@@ -3,7 +3,7 @@
 // 贴片：每个菱面按「中」字分割——长对角线方向 3 条线（1 条即长对角线 + 2 条平行侧线）、
 //       短对角线方向 2 条线（平行于短对角线），共 5 条线，每面切成 8 个贴片
 import * as THREE from 'three';
-import { flatPlasticMaterial, polygonSticker } from '../lib.js';
+import { flatPlasticMaterial, makeSurfacePiece } from '../lib.js';
 
 export const PUZZLE = {
   id: 'rhombic12',
@@ -146,7 +146,7 @@ export function build() {
   for (const fv of faces) {
     const [a, b, c, d] = fv;
     for (const tri of [[a, b, c], [a, c, d]]) {
-      for (const v of tri) pos.push(v.x, v.y, v.z);
+      for (const v of tri) pos.push(v.x * 0.84, v.y * 0.84, v.z * 0.84);
     }
   }
   const bodyGeo = new THREE.BufferGeometry();
@@ -158,7 +158,9 @@ export function build() {
     const n = new THREE.Vector3(...FACE_DIRS[fi]).normalize();
     const color = FACE_COLORS[FACE_COLOR_IDX[fi]];
     for (const cell of subdivideZhong(faces[fi])) {
-      root.add(polygonSticker(color, cell, n, 0.85));
+      root.add(makeSurfacePiece(cell, n, color, {
+        gap: 0.92, depth: 0.17, stickerInset: 0.87,
+      }));
     }
   }
 

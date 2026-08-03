@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { STANDARD, flatPlasticMaterial, polygonSticker } from '../lib.js';
+import {
+  STANDARD,
+  makeSurfacePiece,
+  resinPlasticMaterial,
+  resinStickerMaterial,
+} from '../lib.js';
 
 export const PUZZLE = {
   id: 'pyraminx',
@@ -41,9 +46,13 @@ export function build() {
   // 塑料实体（每个面一个三角形，flatShading 得到棱角分明的四面体）
   const bodyGeo = new THREE.BufferGeometry();
   const pos = [];
-  for (const [v0, v1, v2] of FACES) pos.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+  for (const [v0, v1, v2] of FACES) {
+    for (const point of [v0, v1, v2]) {
+      pos.push(point.x * 0.82, point.y * 0.82, point.z * 0.82);
+    }
+  }
   bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  root.add(new THREE.Mesh(bodyGeo, flatPlasticMaterial()));
+  root.add(new THREE.Mesh(bodyGeo, resinPlasticMaterial()));
 
   FACES.forEach(([v0, v1, v2], fi) => {
     const o = new THREE.Vector3().add(v0).add(v1).add(v2).divideScalar(3);
@@ -66,9 +75,27 @@ export function build() {
     ];
 
     const color = COLORS[fi];
-    root.add(polygonSticker(color, centerTri.map(([x, y]) => to3d(o, u, v, x, y)), n, 0.8));
+    root.add(makeSurfacePiece(centerTri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
+      gap: 0.9,
+      depth: 0.23,
+      stickerInset: 0.95,
+      bevel: 0.1,
+      bevelDepth: 0.06,
+      bevelLift: 0.03,
+      bodyMaterial: resinPlasticMaterial(),
+      surfaceMaterial: resinStickerMaterial(color),
+    }));
     for (const tri of tipTris) {
-      root.add(polygonSticker(color, tri.map(([x, y]) => to3d(o, u, v, x, y)), n, 0.85));
+      root.add(makeSurfacePiece(tri.map(([x, y]) => to3d(o, u, v, x, y)), n, color, {
+        gap: 0.9,
+        depth: 0.23,
+        stickerInset: 0.95,
+        bevel: 0.1,
+        bevelDepth: 0.06,
+        bevelLift: 0.03,
+        bodyMaterial: resinPlasticMaterial(),
+        surfaceMaterial: resinStickerMaterial(color),
+      }));
     }
   });
 

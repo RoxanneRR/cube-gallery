@@ -28,6 +28,21 @@ export function stickerMaterial(hex) {
   });
 }
 
+const _resinStickers = new Map();
+export function resinStickerMaterial(hex) {
+  if (!_resinStickers.has(hex)) {
+    _resinStickers.set(hex, new THREE.MeshPhysicalMaterial({
+      color: hex,
+      roughness: 0.18,
+      metalness: 0.02,
+      clearcoat: 1,
+      clearcoatRoughness: 0.12,
+      side: THREE.DoubleSide,
+    }));
+  }
+  return _resinStickers.get(hex);
+}
+
 let _plastic = null;
 export function plasticMaterial() {
   if (!_plastic) {
@@ -40,17 +55,19 @@ export function plasticMaterial() {
   return _plastic;
 }
 
-let _darkPlastic = null;
-export function darkPlasticMaterial() {
-  if (!_darkPlastic) {
-    _darkPlastic = new THREE.MeshStandardMaterial({
-      color: 0x202226,
-      roughness: 0.5,
+let _resinPlastic = null;
+export function resinPlasticMaterial() {
+  if (!_resinPlastic) {
+    _resinPlastic = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.2,
       metalness: 0.02,
+      clearcoat: 1,
+      clearcoatRoughness: 0.14,
       side: THREE.DoubleSide,
     });
   }
-  return _darkPlastic;
+  return _resinPlastic;
 }
 
 export function flatPlasticMaterial() {
@@ -108,6 +125,59 @@ export function makeCubie(size, colors = {}) {
   return group;
 }
 
+// Cubie variant used by the resin-like models: a recessed white core plus
+// shallow, individually lit surface solids instead of completely flat stickers.
+export function makeCrystalCubie(size, colors = {}) {
+  const [sx, sy, sz] = Array.isArray(size) ? size : [size, size, size];
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(
+    new THREE.BoxGeometry(
+      Math.max(0.01, sx - 0.16),
+      Math.max(0.01, sy - 0.16),
+      Math.max(0.01, sz - 0.16),
+    ),
+    resinPlasticMaterial(),
+  ));
+
+  const faces = [
+    [FACE.U, new THREE.Vector3(0, 1, 0), [
+      [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz],
+    ]],
+    [FACE.D, new THREE.Vector3(0, -1, 0), [
+      [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz],
+    ]],
+    [FACE.F, new THREE.Vector3(0, 0, 1), [
+      [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz],
+    ]],
+    [FACE.B, new THREE.Vector3(0, 0, -1), [
+      [hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz],
+    ]],
+    [FACE.L, new THREE.Vector3(-1, 0, 0), [
+      [-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz],
+    ]],
+    [FACE.R, new THREE.Vector3(1, 0, 0), [
+      [hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz],
+    ]],
+  ];
+
+  for (const [face, normal, coordinates] of faces) {
+    if (colors[face] == null) continue;
+    const points = coordinates.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    group.add(makeSurfacePiece(points, normal, colors[face], {
+      gap: 0.91,
+      depth: 0.17,
+      stickerInset: 0.95,
+      bevel: 0.11,
+      bevelDepth: 0.055,
+      bevelLift: 0.028,
+      bodyMaterial: resinPlasticMaterial(),
+      surfaceMaterial: resinStickerMaterial(colors[face]),
+    }));
+  }
+  return group;
+}
+
 // 平面形状贴纸：points 为贴纸平面内的 [x, y] 坐标数组（CCW）
 export function shapeSticker(color, points, face, dist = 0.51) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -131,23 +201,47 @@ export function makeSurfacePiece(points, normal, color, {
   depth = 0.16,
   stickerInset = 0.88,
   bodyMaterial = plasticMaterial(),
+  surfaceMaterial = null,
+  bevel = 0,
+  bevelDepth = 0.04,
+  bevelLift = 0.02,
 } = {}) {
   const center = centroid3(points);
   const outer = points.map((p) => p.clone().lerp(center, 1 - gap));
+  const top = bevel > 0
+    ? outer.map((p) => p.clone().lerp(center, bevel).addScaledVector(normal, bevelLift))
+    : outer;
+  const shoulder = bevel > 0
+    ? outer.map((p) => p.clone().addScaledVector(normal, -bevelDepth))
+    : null;
   const inner = outer.map((p) => p.clone().addScaledVector(normal, -depth));
   const count = outer.length;
+  const rings = shoulder ? [top, shoulder, inner] : [top, inner];
   const positions = [];
-  for (const p of outer) positions.push(p.x, p.y, p.z);
-  for (const p of inner) positions.push(p.x, p.y, p.z);
+  for (const ring of rings) {
+    for (const p of ring) positions.push(p.x, p.y, p.z);
+  }
 
   const indices = [];
   for (let i = 1; i < count - 1; i++) {
     indices.push(0, i, i + 1);
-    indices.push(count, count + i + 1, count + i);
+    const innerOffset = (rings.length - 1) * count;
+    indices.push(innerOffset, innerOffset + i + 1, innerOffset + i);
   }
-  for (let i = 0; i < count; i++) {
-    const next = (i + 1) % count;
-    indices.push(i, next, count + next, i, count + next, count + i);
+  for (let ring = 0; ring < rings.length - 1; ring++) {
+    const currentOffset = ring * count;
+    const nextOffset = (ring + 1) * count;
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % count;
+      indices.push(
+        currentOffset + i,
+        currentOffset + next,
+        nextOffset + next,
+        currentOffset + i,
+        nextOffset + next,
+        nextOffset + i,
+      );
+    }
   }
 
   const geometry = new THREE.BufferGeometry();
@@ -157,13 +251,13 @@ export function makeSurfacePiece(points, normal, color, {
 
   const group = new THREE.Group();
   group.add(new THREE.Mesh(geometry, bodyMaterial));
-  group.add(polygonSticker(color, outer, normal, stickerInset));
+  group.add(polygonSticker(color, top, normal, stickerInset, surfaceMaterial));
   return group;
 }
 
 // 3D 凸多边形贴纸：pts 为共面的 THREE.Vector3（顺序任意，只要凸），shrink 为收缩比（<1 制造黑缝）
 // 内部保证几何环绕与 normal 一致：同一平面内所有贴片法线同向，光照一致无色差
-export function polygonSticker(color, pts, normal, shrink = 1) {
+export function polygonSticker(color, pts, normal, shrink = 1, material = null) {
   let poly = pts;
   if (shrink < 1) {
     const c = centroid3(poly);
@@ -188,7 +282,7 @@ export function polygonSticker(color, pts, normal, shrink = 1) {
   const nrm = [];
   for (let i = 0; i < poly.length; i++) nrm.push(normal.x, normal.y, normal.z);
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  const mesh = new THREE.Mesh(geo, stickerMaterial(color));
+  const mesh = new THREE.Mesh(geo, material || stickerMaterial(color));
   mesh.position.addScaledVector(normal, 0.006);
   return mesh;
 }
