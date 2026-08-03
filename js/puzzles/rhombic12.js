@@ -16,18 +16,29 @@ const FACE_COLORS = [
   0x111111, 0x9e9e9e, 0xfff266, 0xfd8b21,
 ];
 
-const FACE_COLOR_IDX = [0, 7, 6, 1, 3, 4, 5, 2, 9, 11, 10, 8];
+// Applet surface numbers use a rotated coordinate system. This table maps
+// those surfaces back to the canonical rhombic-dodecahedron directions:
+//   1=(-1,-1,0), 2=(-1,0,1),  3=(0,-1,1),  4=(-1,0,-1)
+//   5=(0,-1,-1), 6=(1,-1,0),  7=(1,0,1),   8=(0,1,1)
+//   9=(-1,1,0), 10=(0,1,-1), 11=(1,0,-1), 12=(1,1,0)
+// The values are indexes into FACE_COLORS.
+const FACE_COLOR_IDX = [1, 5, 10, 2, 8, 7, 3, 9, 6, 11, 4, 0];
 const BODY_MATERIAL = new THREE.MeshStandardMaterial({
   color: 0xf4f4f1,
   roughness: 0.42,
   metalness: 0.02,
   side: THREE.DoubleSide,
 });
-const STICKER_MATERIALS = FACE_COLORS.map((color) => new THREE.MeshStandardMaterial({
+// The Applet paints stickers with their configured color rather than lighting
+// them as plastic. MeshBasicMaterial also prevents steep edge stickers from
+// becoming almost black while the model auto-rotates.
+const STICKER_MATERIALS = FACE_COLORS.map((color) => new THREE.MeshBasicMaterial({
   color,
-  roughness: 0.34,
-  metalness: 0.01,
   side: THREE.DoubleSide,
+  toneMapped: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
 }));
 
 function faceNormal(points, pieceCenter) {
@@ -65,7 +76,12 @@ function buildPiece(definition, index) {
     const normal = faceNormal(points, new THREE.Vector3());
     const faceIndex = (face.surface - 1) % 12;
     const colorIndex = FACE_COLOR_IDX[faceIndex];
-    object.add(polygonSticker(FACE_COLORS[colorIndex], points, normal, 0.88, STICKER_MATERIALS[colorIndex]));
+    const sticker = polygonSticker(FACE_COLORS[colorIndex], points, normal, 0.88, STICKER_MATERIALS[colorIndex]);
+    // polygonSticker already lifts by 0.006. The extra separation plus
+    // polygonOffset avoids depth fighting against the physical piece surface.
+    sticker.position.addScaledVector(normal, 0.006);
+    sticker.renderOrder = 1;
+    object.add(sticker);
   }
   return { id: `piece-${index}`, position: center.toArray(), object };
 }
