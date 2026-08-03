@@ -195,6 +195,40 @@ body {
   color: var(--accent);
 }
 
+.controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.move-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.move-controls select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.algorithm-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.algorithm-controls input {
+  width: 180px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+
 .hint {
   color: var(--muted);
   font-size: 13px;

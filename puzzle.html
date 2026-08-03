@@ -26,6 +26,21 @@
 <div class="controls">
   <button id="autoBtn" class="active">⏸ 暂停自转</button>
   <button id="resetBtn">⟳ 重置视角</button>
+  <button id="scrambleBtn">打乱</button>
+  <button id="undoBtn">撤销</button>
+  <button id="redoBtn">重做</button>
+  <button id="solveBtn">还原</button>
+  <button id="puzzleResetBtn">复原初态</button>
+  <span id="moveControls" class="move-controls">
+    <select id="moveSelect" aria-label="选择转层"></select>
+    <button id="moveCcwBtn" title="反向转动">↶ 反转</button>
+    <button id="moveCwBtn" title="正向转动">↷ 正转</button>
+  </span>
+  <span id="algorithmControls" class="algorithm-controls">
+    <input id="algorithmInput" aria-label="动作公式" placeholder="例如：R U R' U'" />
+    <button id="algorithmRunBtn">执行公式</button>
+  </span>
+  <span id="puzzleStatus" class="hint"></span>
   <span class="hint">拖动旋转 · 滚轮缩放</span>
 </div>
 
@@ -46,17 +61,20 @@ const idx = Math.max(0, puzzles.findIndex((p) => p.id === id));
 const viewer = create(document.getElementById('viewerCanvas'));
 
 let current = idx;
+let unsubscribeStatus = null;
 function show(i) {
   const p = puzzles[i];
   if (!p) return;
   current = i;
-  viewer.setPuzzle(p.build);
+  if (unsubscribeStatus) unsubscribeStatus();
+  const controller = viewer.setPuzzle(p.build);
+  updateMoveOptions(controller);
+  unsubscribeStatus = controller?.onStatusChange(updatePuzzleControls) || null;
+  updatePuzzleControls(controller?.getStatus() || null);
   document.getElementById('title').textContent = p.name;
   document.getElementById('desc').textContent = `${p.category} · ${p.description}`;
   history.replaceState(null, '', `?id=${p.id}`);
 }
-show(current);
-
 document.getElementById('prevBtn').addEventListener('click', () => show((current + puzzles.length - 1) % puzzles.length));
 document.getElementById('nextBtn').addEventListener('click', () => show((current + 1) % puzzles.length));
 
@@ -69,6 +87,76 @@ autoBtn.addEventListener('click', () => {
   autoBtn.classList.toggle('active', autoRotate);
 });
 document.getElementById('resetBtn').addEventListener('click', () => viewer.resetCamera());
+
+const scrambleBtn = document.getElementById('scrambleBtn');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const solveBtn = document.getElementById('solveBtn');
+const puzzleResetBtn = document.getElementById('puzzleResetBtn');
+const puzzleStatus = document.getElementById('puzzleStatus');
+const moveControls = document.getElementById('moveControls');
+const moveSelect = document.getElementById('moveSelect');
+const moveCcwBtn = document.getElementById('moveCcwBtn');
+const moveCwBtn = document.getElementById('moveCwBtn');
+const algorithmControls = document.getElementById('algorithmControls');
+const algorithmInput = document.getElementById('algorithmInput');
+const algorithmRunBtn = document.getElementById('algorithmRunBtn');
+const puzzleButtons = [scrambleBtn, undoBtn, redoBtn, solveBtn, puzzleResetBtn];
+
+function controller() { return viewer.getPuzzleController(); }
+function updateMoveOptions(puzzleController) {
+  moveSelect.replaceChildren();
+  const ids = puzzleController?.getMoveIds?.() || [];
+  for (const id of ids) {
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = id;
+    moveSelect.appendChild(option);
+  }
+  moveControls.hidden = ids.length === 0;
+  algorithmControls.hidden = ids.length === 0;
+}
+function updatePuzzleControls(status) {
+  const supported = Boolean(status);
+  for (const button of puzzleButtons) button.hidden = !supported;
+  puzzleStatus.hidden = !supported;
+  moveControls.hidden = !supported;
+  algorithmControls.hidden = !supported;
+  if (!supported) return;
+  scrambleBtn.disabled = status.busy;
+  undoBtn.disabled = !status.canUndo;
+  redoBtn.disabled = !status.canRedo;
+  solveBtn.disabled = status.busy || status.historyLength === 0;
+  puzzleResetBtn.disabled = false;
+  moveSelect.disabled = status.busy;
+  moveCcwBtn.disabled = status.busy;
+  moveCwBtn.disabled = status.busy;
+  algorithmInput.disabled = status.busy;
+  algorithmRunBtn.disabled = status.busy;
+  puzzleStatus.textContent = status.busy
+    ? `执行中 · 队列 ${status.queued}`
+    : status.solved ? '已还原' : `已操作 ${status.historyLength} 步`;
+}
+
+scrambleBtn.addEventListener('click', () => controller()?.scramble());
+undoBtn.addEventListener('click', () => controller()?.undo());
+redoBtn.addEventListener('click', () => controller()?.redo());
+solveBtn.addEventListener('click', () => controller()?.restoreByHistory());
+puzzleResetBtn.addEventListener('click', () => controller()?.reset());
+moveCcwBtn.addEventListener('click', () => controller()?.enqueueMove({ id: moveSelect.value, amount: -1 }));
+moveCwBtn.addEventListener('click', () => controller()?.enqueueMove({ id: moveSelect.value, amount: 1 }));
+algorithmRunBtn.addEventListener('click', () => {
+  try {
+    controller()?.executeAlgorithm(algorithmInput.value);
+    algorithmInput.setCustomValidity('');
+  } catch (error) {
+    algorithmInput.setCustomValidity(error.message);
+    algorithmInput.reportValidity();
+  }
+});
+algorithmInput.addEventListener('input', () => algorithmInput.setCustomValidity(''));
+
+show(current);
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import * as THREE from 'three';
 import { FACE, STANDARD, makeCrystalCubie } from '../lib.js';
+import { createTwistyController } from '../engine/twisty-controller.js';
 
 export const PUZZLE = {
   id: '3x3',
@@ -9,9 +9,9 @@ export const PUZZLE = {
 };
 
 export function build() {
-  const root = new THREE.Group();
   const size = 1;
   const coords = [-1, 0, 1];
+  const pieces = [];
 
   for (const x of coords) {
     for (const y of coords) {
@@ -24,10 +24,17 @@ export function build() {
         if (x === 1) colors[FACE.R] = STANDARD.red;
         if (x === -1) colors[FACE.L] = STANDARD.orange;
         const cubie = makeCrystalCubie(size, colors);
-        cubie.position.set(x * size, y * size, z * size);
-        root.add(cubie);
+        pieces.push({ id: `${x},${y},${z}`, position: [x, y, z], object: cubie });
       }
     }
   }
-  return root;
+  const moves = [
+    { id: 'R', axis: [1, 0, 0], angle: -Math.PI / 2, select: ([x]) => x === 1 },
+    { id: 'L', axis: [1, 0, 0], angle: Math.PI / 2, select: ([x]) => x === -1 },
+    { id: 'U', axis: [0, 1, 0], angle: -Math.PI / 2, select: ([, y]) => y === 1 },
+    { id: 'D', axis: [0, 1, 0], angle: Math.PI / 2, select: ([, y]) => y === -1 },
+    { id: 'F', axis: [0, 0, 1], angle: -Math.PI / 2, select: ([, , z]) => z === 1 },
+    { id: 'B', axis: [0, 0, 1], angle: Math.PI / 2, select: ([, , z]) => z === -1 },
+  ];
+  return createTwistyController({ pieces, moves, spacing: size, scrambleLength: 25 });
 }

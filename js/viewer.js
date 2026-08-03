@@ -32,6 +32,8 @@ export function create(canvas, { autoRotate = true, background = 0x101014 } = {}
 
   const root = new THREE.Group();
   scene.add(root);
+  let puzzleController = null;
+  const clock = new THREE.Clock();
 
   function resize() {
     const w = canvas.clientWidth || canvas.parentElement.clientWidth;
@@ -58,11 +60,16 @@ export function create(canvas, { autoRotate = true, background = 0x101014 } = {}
 
   function setPuzzle(buildFn) {
     clearRoot();
-    root.add(buildFn());
+    const built = buildFn();
+    puzzleController = built && built.object3D ? built : null;
+    root.add(puzzleController ? puzzleController.object3D : built);
     fitCamera();
+    return puzzleController;
   }
 
   function clearRoot() {
+    if (puzzleController && puzzleController.dispose) puzzleController.dispose();
+    puzzleController = null;
     for (const child of [...root.children]) {
       root.remove(child);
       child.traverse((o) => {
@@ -88,11 +95,13 @@ export function create(canvas, { autoRotate = true, background = 0x101014 } = {}
 
   function animate() {
     raf = requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+    if (puzzleController && puzzleController.update) puzzleController.update(delta);
     controls.update();
     resize();
     renderer.render(scene, camera);
   }
   let raf = requestAnimationFrame(animate);
 
-  return { setPuzzle, setAutoRotate, resetCamera, dispose, resize };
+  return { setPuzzle, getPuzzleController: () => puzzleController, setAutoRotate, resetCamera, dispose, resize };
 }
