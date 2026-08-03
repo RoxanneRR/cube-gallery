@@ -3,7 +3,7 @@
 // 贴片：每个菱面按「中」字分割——长对角线方向 3 条线（1 条即长对角线 + 2 条平行侧线）、
 //       短对角线方向 2 条线（平行于短对角线），共 5 条线，每面切成 8 个贴片
 import * as THREE from 'three';
-import { flatPlasticMaterial, makeSurfacePiece } from '../lib.js';
+import { makeSurfacePiece } from '../lib.js';
 
 export const PUZZLE = {
   id: 'rhombic12',
@@ -42,6 +42,20 @@ const FACE_COLORS = [
 //   4(1,0,1)浅蓝  5(1,0,-1)深绿  6(-1,0,1)浅绿  7(-1,0,-1)深蓝
 //   8(0,1,1)浅灰  9(0,1,-1)亮橙  10(0,-1,1)鹅黄  11(0,-1,-1)纯黑
 const FACE_COLOR_IDX = [0, 7, 6, 1, 3, 4, 5, 2, 9, 11, 10, 8];
+
+// 该魔方采用指定的展示色，顶面不参与场景光照，避免斜面被压成灰黑色。
+// 切割线、侧壁和底层同样使用不受光照影响的纯白材质。
+const WHITE_BASE_MATERIAL = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+});
+
+const FACE_MATERIALS = FACE_COLORS.map((color) => new THREE.MeshBasicMaterial({
+  color,
+  side: THREE.DoubleSide,
+  toneMapped: false,
+}));
 
 // 八面体顶点（度 4），距离 1
 const OCT = [
@@ -151,15 +165,18 @@ export function build() {
   }
   const bodyGeo = new THREE.BufferGeometry();
   bodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  root.add(new THREE.Mesh(bodyGeo, flatPlasticMaterial()));
+  root.add(new THREE.Mesh(bodyGeo, WHITE_BASE_MATERIAL));
 
   // 贴纸：每面按「中」字切 8 片（shrink 出黑缝即那 5 条分割线）
   for (let fi = 0; fi < faces.length; fi++) {
     const n = new THREE.Vector3(...FACE_DIRS[fi]).normalize();
-    const color = FACE_COLORS[FACE_COLOR_IDX[fi]];
+    const colorIndex = FACE_COLOR_IDX[fi];
+    const color = FACE_COLORS[colorIndex];
     for (const cell of subdivideZhong(faces[fi])) {
       root.add(makeSurfacePiece(cell, n, color, {
         gap: 0.92, depth: 0.17, stickerInset: 0.87,
+        bodyMaterial: WHITE_BASE_MATERIAL,
+        surfaceMaterial: FACE_MATERIALS[colorIndex],
       }));
     }
   }
