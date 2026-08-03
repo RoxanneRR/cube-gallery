@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STANDARD, flatPlasticMaterial, polygonSticker, centroid3 } from '../lib.js';
+import { STANDARD, flatPlasticMaterial, polygonSticker, centroid3, makeSurfacePiece } from '../lib.js';
 
 export const PUZZLE = {
   id: 'megaminx',
@@ -17,7 +17,7 @@ const MEGA_COLORS = [
 
 const RADIUS = 1.7;
 
-export function build() {
+function buildLegacy() {
   const root = new THREE.Group();
 
   // 塑料实体：正十二面体
@@ -106,6 +106,91 @@ function faceNormal(tri) {
     .normalize();
 }
 
+
+function dodecahedronFaces(geometry) {
+  const position = geometry.attributes.position;
+  const triangles = [];
+  for (let offset = 0; offset < position.count; offset += 3) {
+    const triangle = [];
+    for (let i = 0; i < 3; i++) {
+      const index = offset + i;
+      triangle.push(new THREE.Vector3(
+        position.getX(index),
+        position.getY(index),
+        position.getZ(index),
+      ));
+    }
+    triangles.push(triangle);
+  }
+
+  const groups = [];
+  for (const triangle of triangles) {
+    const normal = faceNormal(triangle);
+    let group = groups.find((entry) => entry.normal.dot(normal) > 0.999);
+    if (!group) {
+      group = { normal, triangles: [] };
+      groups.push(group);
+    }
+    group.triangles.push(triangle);
+  }
+
+  return groups.map(({ normal, triangles: faceTriangles }) => {
+    const vertices = [];
+    for (const triangle of faceTriangles) {
+      for (const point of triangle) {
+        if (!vertices.some((vertex) => vertex.distanceToSquared(point) < 1e-8)) {
+          vertices.push(point);
+        }
+      }
+    }
+    const center = centroid3(vertices);
+    const u = vertices[0].clone().sub(center).normalize();
+    const v = new THREE.Vector3().crossVectors(normal, u).normalize();
+    vertices.sort((a, b) => {
+      const da = a.clone().sub(center);
+      const db = b.clone().sub(center);
+      return Math.atan2(v.dot(da), u.dot(da)) - Math.atan2(v.dot(db), u.dot(db));
+    });
+    return { vertices, center, normal };
+  });
+}
+
+export function build() {
+  const root = new THREE.Group();
+  const surfaceGeometry = new THREE.DodecahedronGeometry(RADIUS, 0);
+  const coreGeometry = new THREE.DodecahedronGeometry(RADIUS - 0.2, 0);
+  root.add(new THREE.Mesh(coreGeometry, flatPlasticMaterial()));
+
+  dodecahedronFaces(surfaceGeometry).forEach(({ vertices, center, normal }, faceIndex) => {
+    const color = MEGA_COLORS[faceIndex];
+    const inner = vertices.map((point) => point.clone().lerp(center, 0.58));
+    const edgeCut = 0.34;
+
+    root.add(makeSurfacePiece(inner, normal, color, {
+      gap: 0.94, depth: 0.2, stickerInset: 0.9,
+    }));
+
+    for (let i = 0; i < 5; i++) {
+      const next = (i + 1) % 5;
+      const previous = (i + 4) % 5;
+      const edgeStart = vertices[i].clone().lerp(vertices[next], edgeCut);
+      const edgeEnd = vertices[i].clone().lerp(vertices[next], 1 - edgeCut);
+      const previousCut = vertices[previous].clone().lerp(vertices[i], 1 - edgeCut);
+
+      const edgePiece = [edgeStart, edgeEnd, inner[next], inner[i]];
+      const cornerPiece = [vertices[i], edgeStart, inner[i], previousCut];
+      root.add(makeSurfacePiece(edgePiece, normal, color, {
+        gap: 0.92, depth: 0.2, stickerInset: 0.86,
+      }));
+      root.add(makeSurfacePiece(cornerPiece, normal, color, {
+        gap: 0.9, depth: 0.2, stickerInset: 0.84,
+      }));
+    }
+  });
+
+  surfaceGeometry.dispose();
+  return root;
+}
 function faceNormalFace(pts) {
   const n = new THREE.Vector3();
   for (let i = 0; i < pts.length; i++) n.add(new THREE.Vector3().crossVectors(pts[i], pts[(i + 1) % pts.length]));

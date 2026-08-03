@@ -81,8 +81,8 @@ export function makeCubie(size, colors = {}) {
     [FACE.D, sx, sz, sy / 2 + 0.01],
     [FACE.F, sx, sy, sz / 2 + 0.01],
     [FACE.B, sx, sy, sz / 2 + 0.01],
-    [FACE.L, sy, sz, sx / 2 + 0.01],
-    [FACE.R, sy, sz, sx / 2 + 0.01],
+    [FACE.L, sz, sy, sx / 2 + 0.01],
+    [FACE.R, sz, sy, sx / 2 + 0.01],
   ];
   for (const [face, w, h, dist] of specs) {
     const c = colors[face];
@@ -105,9 +105,46 @@ export function shapeSticker(color, points, face, dist = 0.51) {
 
 export function centroid3(pts) {
   const c = new THREE.Vector3();
+
   for (const p of pts) c.add(p);
   c.divideScalar(pts.length);
   return c;
+}
+
+// Build a shallow solid from a convex surface polygon. This makes a cut line
+// continue down the piece wall instead of existing only between flat stickers.
+export function makeSurfacePiece(points, normal, color, {
+  gap = 0.92,
+  depth = 0.16,
+  stickerInset = 0.88,
+} = {}) {
+  const center = centroid3(points);
+  const outer = points.map((p) => p.clone().lerp(center, 1 - gap));
+  const inner = outer.map((p) => p.clone().addScaledVector(normal, -depth));
+  const count = outer.length;
+  const positions = [];
+  for (const p of outer) positions.push(p.x, p.y, p.z);
+  for (const p of inner) positions.push(p.x, p.y, p.z);
+
+  const indices = [];
+  for (let i = 1; i < count - 1; i++) {
+    indices.push(0, i, i + 1);
+    indices.push(count, count + i + 1, count + i);
+  }
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    indices.push(i, next, count + next, i, count + next, count + i);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geometry, plasticMaterial()));
+  group.add(polygonSticker(color, outer, normal, stickerInset));
+  return group;
 }
 
 // 3D 凸多边形贴纸：pts 为共面的 THREE.Vector3（顺序任意，只要凸），shrink 为收缩比（<1 制造黑缝）
